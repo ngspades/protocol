@@ -1166,6 +1166,32 @@ A player's body has #strong[the same id as the player]. Players use ids
 0..255\; everything else uses 256 and up. Bots are player records with no
 connection.
 
+= Conformance <protocol10:conformance>
+
+A client does not have to implement all of 1.0. There are two levels.
+
+#strong[Core] is the list under #xref("protocol10", anchor: "minimum-client")[Minimum
+Client]: ENet, the codec, the map (VXL), entities and players, shooting,
+building, chat and `Game Mode State`. A Core client can play any mode whose
+objectives are the entities listed above, and shows the scores of a mode it
+does not know.
+
+#strong[Optional] features are everything else: ngmap, classes, perks, squads,
+pings, the flashlight, the jetpack, the drill, sentries, mines, dynamite, the
+machine gun, outfits and the match summary. A client that skips one ignores its
+`Generic Command`s (unknown commands are ignored) and its map keys.
+
+#note[
+  #strong[Known gap in 1.3.] Nothing is negotiated, so a server cannot tell a
+  Core client from a full one. In a mode with classes, a `join` without a class
+  is the Commando, and the server applies the Commando's speed, sprint, jump and
+  gun. The Core client does not know those numbers (it has the jump of
+  `World Parameters`), so its prediction of its own movement will not match the
+  server's and the server corrects it. The proposal to fix this, so that
+  nothing that changes the simulation depends on the idea of a class, is
+  tracked in #link("https://github.com/ngspades/protocol/issues/12")[issue 12].
+]
+
 = Minimum Client <protocol10:minimum-client>
 
 + ENet with 2 channels and the 1.0 connect data (or WebRTC), ignoring unknown
