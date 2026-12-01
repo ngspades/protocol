@@ -546,6 +546,11 @@ and ours drop it otherwise: a player already in a team uses `Change Team` and
 `Change Weapon`). It keeps the name the player gave in its `Existing Player`.
 The server then spawns the player and answers with `Create Player`.
 
+A connection starts as a spectator, so a client that sends this packet #strong[before]
+any `Existing Player` is accepted by ngspades-server too: it joins under the
+server's default name, `Limbo`. Do not rely on it (the warning below), but a
+server that sees such a player should expect that name rather than garbage.
+
 #warning[
   The first thing a client sends to join is `Existing Player`, which carries the
   name. A server that treats `Short Player Data` as a first join has no name to
@@ -817,8 +822,11 @@ the respawn countdown. `Respawn` is whole seconds, to display.
   [Text], [CP437 String], [or UTF-8 with the `0xFF` prefix],
 )
 
-A packet with a type not in this list is ignored. Server notices use type 2 from
-player 255 (the clidoc: the id is ignored for type 2). Types 3-6 (big, info, warning,
+A packet with a type not in this list is ignored. Server notices use type 2 (the
+clidoc: the id is ignored for type 2). Which id a server writes is its own
+choice, and clients must not depend on it: SpadesX and ngspades-server put the
+#strong[receiver's own id] on a notice sent to one player and `33` on a broadcast,
+while the kick text is sent from `255` (see below). Types 3-6 (big, info, warning,
 error) are the Message Types extension. A client sends types 0 and 1 only.
 
 A system line from player 255 sent just before a disconnect is the kick text.
