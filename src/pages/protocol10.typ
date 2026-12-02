@@ -5,8 +5,9 @@ ngspades-server. It starts from OpenSpades' abandoned `ngspades` branch
 ("WorldOfSpades 0.1"), with that reference's defects fixed and the packets a
 whole game needs added: chat, building, damage and game modes.
 
-Current revision: #strong[1.3] (three weapon slots, the compact player
-trajectory, the jetpack bits). The revision is informational\; nothing is
+Current revision: #strong[1.4, a draft] (capabilities, and the classes written
+into this page\; see #link("https://github.com/ngspades/protocol/issues/12")[issue 12]).
+1.3 added three weapon slots, the compact player trajectory and the jetpack bits. The revision is informational\; nothing is
 negotiated on it. There is no backward compatibility inside 1.0 yet: a wire
 change updates both ends together.
 
@@ -177,6 +178,7 @@ change both ends together.
 - #xref("protocol10", anchor: "chat-message")[Chat Message]
 - #xref("protocol10", anchor: "chat-broadcast")[Chat Broadcast]
 - #xref("protocol10", anchor: "game-mode-state")[Game Mode State]
+- #xref("protocol10", anchor: "class")[Class]
 - #xref("protocol10", anchor: "hit-entity")[Hit Entity]
 - #xref("protocol10", anchor: "hit-terrain")[Hit Terrain]
 - #xref("protocol10", anchor: "damage")[Damage]
@@ -224,7 +226,7 @@ in 50 public 0.75 servers accept the magic and then speak 0.75).
   table.header([Field Name], [Field Type], [Notes]),
   [Protocol Name], [String], [exactly `"WorldOfSpades 1.0"`],
   [Major Version], [Uint16], [`1`],
-  [Minor Version], [Uint16], [`3` (the protocol revision)],
+  [Minor Version], [Uint16], [`4` (the protocol revision)],
   [Revision], [Uint16], [your build, informational],
   [Package], [String], [your build, at most 256 bytes],
   [Environment], [String], [OS/CPU, at most 1024 bytes],
@@ -232,6 +234,8 @@ in 50 public 0.75 servers accept the magic and then speak 0.75).
   [Player Name], [String], [UTF-8, at most 63 bytes],
   [Nonce], [Bytes], [256 random bytes],
   [Map Quality], [Uint8], [0 = send VXL\; 1..100 = ngmap at that quality],
+  [Cap Count], [Uint8], [at most 64],
+  [Caps], [Cap x count], [`Uint8` id, `Uint8` version\; see #xref("protocol10", anchor: "capabilities")[Capabilities]],
 )
 
 Any other protocol name gets `Protocol mismatch` (7). `Map Quality` 0 means
@@ -239,6 +243,31 @@ Any other protocol name gets `Protocol mismatch` (7). `Map Quality` 0 means
 clamped by the server to 20..100. The server may still answer VXL (encoding
 failed, map too large): #strong[trust `map-format` in the header], not what
 you asked for.
+
+== Capabilities <protocol10:capabilities>
+
+The model is the 0.75 `Ext Info` (#xref("extensions", anchor: "ext-info")[Extensions]):
+the client lists what it implements #strong[beyond Core] as `(id, version)`
+pairs, never an id it does not implement, and the server sends the packets,
+commands and rules of an id #strong[only] to a client that named it. A client
+that names nothing is a Core client, and the server gives it a game it can play.
+
+Ids that exist in the 0.75 registry keep their number, so a client that already
+implements the 0.75 extension reuses its code (Player Properties `0x00`,
+Teamplay `0x30`, Pie Menu `0x31`, Flashlight `0x32`, Daytime and Weather
+`0x33`, Player Outfit `0x35`). What only 1.0 has takes `0x80`..`0xBF`:
+
+#table(
+  columns: (auto, auto, 1fr),
+  table.header([Id], [Name], [What it carries]),
+  [`0x80`], [`classes`], [classes: the `Class` packet and the class commands, see #xref("protocol10", anchor: "class")[Class]],
+)
+
+A mode that cannot work without an id lists it in the `mode-requires` key of
+`Game State Header`, as comma separated hex ids\; a client that lacks one is
+refused with `Kick` reason 8 and a text naming it, instead of playing a broken
+mode. A new mode that needs its own packets or entities is a new capability,
+written into this page like `classes`.
 
 == Server Certificate / Client Certificate <protocol10:server-certificate--client-certificate>
 
@@ -305,6 +334,7 @@ Sent before a disconnect with reason 3. Show the text.
   [`map-size`], [`512,512,64` or `1024,1024,64`], [`x,y,z` in the server's order: `x` and `y` are the two horizontal axes, `z` the 64 deep height. Ours sends 512 x 512 or 1024 x 1024 maps and the client accepts only those two square sizes, depth 64, refusing anything else before decoding],
   [`map-bytes`], [`1834211`], [total stream size, for a progress bar],
   [`map-crc32`], [`3f2a91c7`], [CRC32 (zlib's) of the exact stream, 8 hex digits],
+  [`mode-requires`], [`80`], [the capability ids (hex) the mode cannot work without\; absent = Core is enough],
 )
 
 #note[
@@ -457,7 +487,7 @@ A client sends:
 #table(
   columns: (auto, 1fr),
   table.header([Command], [Meaning]),
-  [`join <team> <weapon> [<class>]`], [create your player: team 0/1 (255 spectator), weapon 0 rifle, 1 SMG, 2 shotgun\; class 0..3 in a classes mode],
+  [`join <team> <weapon> [<class>]`], [create your player: team 0/1 (255 spectator), weapon 0 rifle, 1 SMG, 2 shotgun\; class 0..3 only with the `classes` capability],
   [`leave`], [remove your player, back to watching],
   [`map-cached <0|1>`], [the answer to the map header],
   [`team <n>`], [change team in game],
@@ -477,7 +507,7 @@ argument = nothing), and the markers and notices: `hit`, `kill`, `perk-*`,
 `sentry-spot`, `spot`, `spot-refused`, `revive-marker`, `revive-channel`,
 `revived`, `squads`, `squad`, `squad-refused`, `squad-rally`, `restock`,
 `wallet`, `fog`, `light`, `sky`, `outfit`, `team-outfits`, `device`,
-`kill-assist`, `match-player`, `match-end`, `classes`, `class`, `class-info`,
+`kill-assist`, `match-player`, `match-end`, `class`,
 `host-status`, `host-bots`, `rocket-refused`, `rocket-push`, `drill-charges`,
 `drill-refused`, `crate`. Ignore the ones you do not use.
 
@@ -819,6 +849,89 @@ parent set to the carrier. The server sends the objective's `Entity Update`
 #strong[before] the `Game Mode State` that goes with it.
 
 Babel is sent as `ctf`. A client that does not know a mode shows the scores.
+
+== Class <protocol10:class>
+
+#dir("Server -> Client")[— capability `classes` (`0x80`)]
+
+#table(
+  columns: (auto, 1fr),
+  table.header([Info], [Value]),
+  [Packet ID], [81],
+  [Total size], [variable],
+)
+
+#table(
+  columns: (auto, auto, 1fr),
+  table.header([Field Name], [Field Type], [Notes]),
+  [Class ID], [Uint8], [0..254],
+  [Flags], [Uint8], [bit 0 `enabled` (it can be picked), bits 1..7 must be 0],
+  [Name], [String], [the wire and config name, `commando`],
+  [Title], [String], [shown in menus, at most 31 bytes],
+  [Blurb], [String], [one line on the class screen, at most 95 bytes],
+  [Count], [Uint8], [at most 32],
+  [Attributes], [Attribute x count], [`Uint8` id, `Float` value],
+)
+
+A class is part of the protocol: it has an id, a name and a set of numbers. What
+it contains is the server's. The server sends one `Class` per class before the
+client can `join`, and again whenever it changes one (a new packet for an id
+replaces the old one and applies from the next spawn). A mode with classes sends
+at least one\; a mode without sends none. A decoder skips an attribute id it does
+not know (the size is fixed) and rejects a count over 32, a name or title that is
+empty, and a flags bit it does not know.
+
+#table(
+  columns: (auto, auto, auto, 1fr),
+  table.header([Id], [Name], [Default], [Meaning]),
+  [0], [`health`], [100], [what the class really has\; the wire keeps 0..100 and every damage is scaled by `100 / health`],
+  [1], [`speed`], [1], [walk speed on the ground, times the usual],
+  [2], [`jump`], [`player-jump-vel`], [the upward speed of a jump, positive],
+  [3], [`sprint`], [0], [replaces the walk speed while sprinting\; 0 keeps the classic walk with its x1.3],
+  [4], [`water-friction`], [6], [the divisor in water\; larger is slower],
+  [5], [`fall-min`], [none], [blocks fallen before it hurts\; absent = the classic quadratic on landing speed],
+  [6], [`fall-max`], [`fall-min`], [blocks fallen for the full damage],
+  [7], [`fall-damage`], [100], [damage at `fall-max` and beyond],
+  [8], [`fall-water`], [1], [times the damage when landing in water],
+  [9], [`weapon`], [0], [the class's gun: 0 rifle, 1 SMG, 2 shotgun, 3 rocket launcher, 4 revolver],
+  [10], [`secondary`], [\-1], [a second gun, the same numbers, \-1 none],
+  [11], [`blocks`], [50], [blocks a life starts with],
+  [12], [`blocks-max`], [`blocks`], [what the wallet holds],
+  [13], [`gear`], [0], [the grenade slot: 0 grenades, 1 drill],
+  [14], [`gear-count`], [0], [grenades or drill charges],
+  [15], [`jetpack`], [0], [1 = wears the jetpack from every spawn],
+  [16], [`dig`], [1], [cells the spade digs: 1 the usual, 3 for 3 x 3 x 3],
+  [17], [`dig-delay`], [1], [seconds between two right button digs],
+  [18], [`swing`], [0.2], [seconds between two spade swings],
+  [19], [`melee`], [80], [damage of a spade swing],
+  [20], [`headshot`], [1], [what a head shot does to this class's bodies, times],
+  [21], [`block-damage`], [0], [what a pellet of its guns does to a block, of 100\; 0 the gun's own],
+  [22], [`perk`], [0], [the streak perk: 0 none, 1 sentry, 2 landmine, 3 dynamite, 4 machine gun],
+  [23], [`spawn-perk`], [0], [1 = every life starts with one charge of its perk],
+)
+
+Ids 128..255 are private to a server. The client uses `speed`, `jump`, `sprint`,
+`water-friction`, `fall-*`, `dig*`, `swing` and `jetpack` to predict its own
+movement and digging, so a client with `classes` must apply them exactly\; the
+rest is for the screen and for the rules the server enforces.
+
+The commands that go with it are `Generic Command`s, only for a client that
+named `classes`:
+
+#table(
+  columns: (auto, 1fr),
+  table.header([Command], [Meaning]),
+  [`class <player> <id>`], [Server -> Client: a player's class, to everyone on every change, and one per player to a client entering the game],
+  [`class <id>`], [Client -> Server: pick a class for the next spawn (a living player respawns)],
+  [`join <team> <weapon> <class>`], [the class rides the join as a fourth part],
+)
+
+A player's guns are always the `Weapon Params` and skins of its `Create`\; the
+`weapon` attribute is what the class screen shows. A client that did #strong[not]
+name `classes` is a #strong[classless] player: the server gives it the classic
+physics (the jump and speed of `World Parameters`), the 0.75 guns and no perk,
+and sends it no `Class`. A mode that wants everyone in a class lists `80` in
+`mode-requires`.
 
 == Hit Entity <protocol10:hit-entity>
 
@@ -1166,13 +1279,36 @@ A player's body has #strong[the same id as the player]. Players use ids
 0..255\; everything else uses 256 and up. Bots are player records with no
 connection.
 
+= Conformance <protocol10:conformance>
+
+A client does not have to implement all of 1.0. There are two levels.
+
+#strong[Core] is the list under #xref("protocol10", anchor: "minimum-client")[Minimum
+Client]: ENet, the codec, the map (VXL), entities and players, shooting,
+building, chat and `Game Mode State`. A Core client can play any mode whose
+objectives are the entities listed above, and shows the scores of a mode it
+does not know.
+
+#strong[Optional] features are everything else: ngmap, classes, perks, squads,
+pings, the flashlight, the jetpack, the drill, sentries, mines, dynamite, the
+machine gun, outfits and the match summary. A client that skips one ignores its
+`Generic Command`s (unknown commands are ignored) and its map keys.
+
+#note[
+  #strong[Known gap in 1.3, closed by 1.4.] Nothing was negotiated, so a server
+  could not tell a Core client from a full one: a `join` without a class was the
+  Commando, with the Commando's speed, sprint, jump and gun, which a Core client
+  does not know, so its prediction did not match. In 1.4 a client without the
+  `classes` capability is classless (see #xref("protocol10", anchor: "class")[Class]).
+]
+
 = Minimum Client <protocol10:minimum-client>
 
 + ENet with 2 channels and the 1.0 connect data (or WebRTC), ignoring unknown
   ids.
 + The primitive codec with the strict decoder rules.
-+ `Initiate Connection` with `"WorldOfSpades 1.0"` and `Map Quality = 0`, so you
-  only need the VXL loader\; certificates with `isValid = 0`.
++ `Initiate Connection` with `"WorldOfSpades 1.0"`, `Map Quality = 0` (so you
+  only need the VXL loader) and no caps\; certificates with `isValid = 0`.
 + The map: header, fragments, final, decode, apply the kept terrain edits,
   acknowledge.
 + `Game State Final`, `Entity Update`, `Player Update`, `Player Remove`,
