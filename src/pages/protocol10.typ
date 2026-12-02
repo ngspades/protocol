@@ -5,10 +5,9 @@ ngspades-server. It starts from OpenSpades' abandoned `ngspades` branch
 ("WorldOfSpades 0.1"), with that reference's defects fixed and the packets a
 whole game needs added: chat, building, damage and game modes.
 
-Current revision: #strong[1.4, a draft] (capabilities, entity attributes and
-the class catalog, in place of the four built-in classes\; see
-#link("https://github.com/ngspades/protocol/issues/12")[issue 12]). 1.3 added
-three weapon slots, the compact player trajectory and the jetpack bits. The revision is informational\; nothing is
+Current revision: #strong[1.4, a draft] (capabilities, and the classes written
+into this page\; see #link("https://github.com/ngspades/protocol/issues/12")[issue 12]).
+1.3 added three weapon slots, the compact player trajectory and the jetpack bits. The revision is informational\; nothing is
 negotiated on it. There is no backward compatibility inside 1.0 yet: a wire
 change updates both ends together.
 
@@ -179,6 +178,7 @@ change both ends together.
 - #xref("protocol10", anchor: "chat-message")[Chat Message]
 - #xref("protocol10", anchor: "chat-broadcast")[Chat Broadcast]
 - #xref("protocol10", anchor: "game-mode-state")[Game Mode State]
+- #xref("protocol10", anchor: "class")[Class]
 - #xref("protocol10", anchor: "hit-entity")[Hit Entity]
 - #xref("protocol10", anchor: "hit-terrain")[Hit Terrain]
 - #xref("protocol10", anchor: "damage")[Damage]
@@ -249,32 +249,25 @@ you asked for.
 The model is the 0.75 `Ext Info` (#xref("extensions", anchor: "ext-info")[Extensions]):
 the client lists what it implements #strong[beyond Core] as `(id, version)`
 pairs, never an id it does not implement, and the server sends the packets,
-commands, attributes and entities of an id #strong[only] to a client that named
-it. A client that names nothing is a Core client and gets a game it can play.
+commands and rules of an id #strong[only] to a client that named it. A client
+that names nothing is a Core client, and the server gives it a game it can play.
 
-Ids that exist in the 0.75 registry keep their number, so a client that
-already implements the 0.75 extension reuses its code: Player Properties
-`0x00`, Teamplay `0x30`, Pie Menu `0x31`, Flashlight `0x32`, Daytime and
-Weather `0x33`, Player Outfit `0x35`. What only 1.0 has takes `0x80`..`0xBF`:
+Ids that exist in the 0.75 registry keep their number, so a client that already
+implements the 0.75 extension reuses its code (Player Properties `0x00`,
+Teamplay `0x30`, Pie Menu `0x31`, Flashlight `0x32`, Daytime and Weather
+`0x33`, Player Outfit `0x35`). What only 1.0 has takes `0x80`..`0xBF`:
 
 #table(
   columns: (auto, auto, 1fr),
-  table.header([Id], [Name], [What the server may then send]),
-  [`0x80`], [`classes`], [`class-def`, `class-stat` and `class` commands, a class menu],
-  [`0x81`], [`jetpack`], [the `jetpack` attribute and the jetpack flag bits],
-  [`0x82`], [`drill`], [the drill (`drill-charges`, the `Drill` entity)],
-  [`0x83`], [`rocket`], [rocket launchers (weapon skin `rocket`) and the `Rocket` entity],
-  [`0x84`], [`sentry`], [the `sentry` attribute and the `Sentry` entity],
-  [`0x85`], [`landmine`], [the `landmine` attribute and the `Landmine` entity],
-  [`0x86`], [`dynamite`], [the `dynamite` attribute and the `Dynamite` entity],
-  [`0x87`], [`mg`], [the `mg` attribute and the machine gun emplacement],
+  table.header([Id], [Name], [What it carries]),
+  [`0x80`], [`classes`], [classes: the `Class` packet and the class commands, see #xref("protocol10", anchor: "class")[Class]],
 )
 
-A server may give a client a substitute for what it lacks (the default class
-instead of one that needs the jetpack). A mode that cannot work without an id
-lists it in the `mode-requires` key of `Game State Header`, as comma separated
-hex ids\; a client that lacks one is refused with `Kick` reason 8 and a text
-naming it, instead of playing a broken mode.
+A mode that cannot work without an id lists it in the `mode-requires` key of
+`Game State Header`, as comma separated hex ids\; a client that lacks one is
+refused with `Kick` reason 8 and a text naming it, instead of playing a broken
+mode. A new mode that needs its own packets or entities is a new capability,
+written into this page like `classes`.
 
 == Server Certificate / Client Certificate <protocol10:server-certificate--client-certificate>
 
@@ -341,7 +334,7 @@ Sent before a disconnect with reason 3. Show the text.
   [`map-size`], [`512,512,64` or `1024,1024,64`], [`x,y,z` in the server's order: `x` and `y` are the two horizontal axes, `z` the 64 deep height. Ours sends 512 x 512 or 1024 x 1024 maps and the client accepts only those two square sizes, depth 64, refusing anything else before decoding],
   [`map-bytes`], [`1834211`], [total stream size, for a progress bar],
   [`map-crc32`], [`3f2a91c7`], [CRC32 (zlib's) of the exact stream, 8 hex digits],
-  [`mode-requires`], [`80,81`], [the capability ids (hex) the mode cannot work without\; absent = Core is enough],
+  [`mode-requires`], [`80`], [the capability ids (hex) the mode cannot work without\; absent = Core is enough],
 )
 
 #note[
@@ -494,12 +487,12 @@ A client sends:
 #table(
   columns: (auto, 1fr),
   table.header([Command], [Meaning]),
-  [`join <team> <weapon> [<class>]`], [create your player: team 0/1 (255 spectator), weapon 0 rifle, 1 SMG, 2 shotgun\; `<class>` is a class id from `class-def`, only with the `classes` capability],
+  [`join <team> <weapon> [<class>]`], [create your player: team 0/1 (255 spectator), weapon 0 rifle, 1 SMG, 2 shotgun\; class 0..3 only with the `classes` capability],
   [`leave`], [remove your player, back to watching],
   [`map-cached <0|1>`], [the answer to the map header],
   [`team <n>`], [change team in game],
   [`weapon <n>`], [change weapon in game],
-  [`class <id>`], [pick a class for the next spawn (`classes` capability)],
+  [`class <n>`], [pick a class (classes modes)],
   [`ping <info|danger> x y z [n]`], [a mark for your team\; `n` is a phrase number],
   [`ping spot <target> x y z`], [spot an enemy],
   [`squad <n>`], [join squad n of your team (0 = alone)],
@@ -514,27 +507,9 @@ argument = nothing), and the markers and notices: `hit`, `kill`, `perk-*`,
 `sentry-spot`, `spot`, `spot-refused`, `revive-marker`, `revive-channel`,
 `revived`, `squads`, `squad`, `squad-refused`, `squad-rally`, `restock`,
 `wallet`, `fog`, `light`, `sky`, `outfit`, `team-outfits`, `device`,
-`kill-assist`, `match-player`, `match-end`, `class-def`, `class-stat`, `class`,
+`kill-assist`, `match-player`, `match-end`, `class`,
 `host-status`, `host-bots`, `rocket-refused`, `rocket-push`, `drill-charges`,
 `drill-refused`, `crate`. Ignore the ones you do not use.
-
-=== Classes <protocol10:classes>
-
-A class is an entry in a menu and nothing more: the server applies what it
-says (a gun, a skin, attributes) and then sends those as ordinary player data.
-Only to a client that named `classes` (`0x80`):
-
-#table(
-  columns: (auto, 1fr),
-  table.header([Command], [Meaning]),
-  [`class-def <id> <name> <flags> <title> <blurb>`], [one class, any number of ids (0..254)\; `flags` bit 0 `LOCKED` (shown, cannot be picked), bit 1 `HIDDEN`\; a new one replaces the old and applies from the next spawn],
-  [`class-stat <id> <attribute id> <value>`], [a number the menu shows for that class, display only],
-  [`class <player> <id>`], [where a player's bundle came from (255 none)\; informational],
-)
-
-A player's gun, skin and attributes are per player and say nothing about a
-class. A client without `classes` joins with `join <team> <weapon>` and gets the
-mode's default bundle.
 
 == Entity Update <protocol10:entity-update>
 
@@ -875,6 +850,89 @@ parent set to the carrier. The server sends the objective's `Entity Update`
 
 Babel is sent as `ctf`. A client that does not know a mode shows the scores.
 
+== Class <protocol10:class>
+
+#dir("Server -> Client")[— capability `classes` (`0x80`)]
+
+#table(
+  columns: (auto, 1fr),
+  table.header([Info], [Value]),
+  [Packet ID], [81],
+  [Total size], [variable],
+)
+
+#table(
+  columns: (auto, auto, 1fr),
+  table.header([Field Name], [Field Type], [Notes]),
+  [Class ID], [Uint8], [0..254],
+  [Flags], [Uint8], [bit 0 `enabled` (it can be picked), bits 1..7 must be 0],
+  [Name], [String], [the wire and config name, `commando`],
+  [Title], [String], [shown in menus, at most 31 bytes],
+  [Blurb], [String], [one line on the class screen, at most 95 bytes],
+  [Count], [Uint8], [at most 32],
+  [Attributes], [Attribute x count], [`Uint8` id, `Float` value],
+)
+
+A class is part of the protocol: it has an id, a name and a set of numbers. What
+it contains is the server's. The server sends one `Class` per class before the
+client can `join`, and again whenever it changes one (a new packet for an id
+replaces the old one and applies from the next spawn). A mode with classes sends
+at least one\; a mode without sends none. A decoder skips an attribute id it does
+not know (the size is fixed) and rejects a count over 32, a name or title that is
+empty, and a flags bit it does not know.
+
+#table(
+  columns: (auto, auto, auto, 1fr),
+  table.header([Id], [Name], [Default], [Meaning]),
+  [0], [`health`], [100], [what the class really has\; the wire keeps 0..100 and every damage is scaled by `100 / health`],
+  [1], [`speed`], [1], [walk speed on the ground, times the usual],
+  [2], [`jump`], [`player-jump-vel`], [the upward speed of a jump, positive],
+  [3], [`sprint`], [0], [replaces the walk speed while sprinting\; 0 keeps the classic walk with its x1.3],
+  [4], [`water-friction`], [6], [the divisor in water\; larger is slower],
+  [5], [`fall-min`], [none], [blocks fallen before it hurts\; absent = the classic quadratic on landing speed],
+  [6], [`fall-max`], [`fall-min`], [blocks fallen for the full damage],
+  [7], [`fall-damage`], [100], [damage at `fall-max` and beyond],
+  [8], [`fall-water`], [1], [times the damage when landing in water],
+  [9], [`weapon`], [0], [the class's gun: 0 rifle, 1 SMG, 2 shotgun, 3 rocket launcher, 4 revolver],
+  [10], [`secondary`], [\-1], [a second gun, the same numbers, \-1 none],
+  [11], [`blocks`], [50], [blocks a life starts with],
+  [12], [`blocks-max`], [`blocks`], [what the wallet holds],
+  [13], [`gear`], [0], [the grenade slot: 0 grenades, 1 drill],
+  [14], [`gear-count`], [0], [grenades or drill charges],
+  [15], [`jetpack`], [0], [1 = wears the jetpack from every spawn],
+  [16], [`dig`], [1], [cells the spade digs: 1 the usual, 3 for 3 x 3 x 3],
+  [17], [`dig-delay`], [1], [seconds between two right button digs],
+  [18], [`swing`], [0.2], [seconds between two spade swings],
+  [19], [`melee`], [80], [damage of a spade swing],
+  [20], [`headshot`], [1], [what a head shot does to this class's bodies, times],
+  [21], [`block-damage`], [0], [what a pellet of its guns does to a block, of 100\; 0 the gun's own],
+  [22], [`perk`], [0], [the streak perk: 0 none, 1 sentry, 2 landmine, 3 dynamite, 4 machine gun],
+  [23], [`spawn-perk`], [0], [1 = every life starts with one charge of its perk],
+)
+
+Ids 128..255 are private to a server. The client uses `speed`, `jump`, `sprint`,
+`water-friction`, `fall-*`, `dig*`, `swing` and `jetpack` to predict its own
+movement and digging, so a client with `classes` must apply them exactly\; the
+rest is for the screen and for the rules the server enforces.
+
+The commands that go with it are `Generic Command`s, only for a client that
+named `classes`:
+
+#table(
+  columns: (auto, 1fr),
+  table.header([Command], [Meaning]),
+  [`class <player> <id>`], [Server -> Client: a player's class, to everyone on every change, and one per player to a client entering the game],
+  [`class <id>`], [Client -> Server: pick a class for the next spawn (a living player respawns)],
+  [`join <team> <weapon> <class>`], [the class rides the join as a fourth part],
+)
+
+A player's guns are always the `Weapon Params` and skins of its `Create`\; the
+`weapon` attribute is what the class screen shows. A client that did #strong[not]
+name `classes` is a #strong[classless] player: the server gives it the classic
+physics (the jump and speed of `World Parameters`), the 0.75 guns and no perk,
+and sends it no `Class`. A mode that wants everyone in a class lists `80` in
+`mode-requires`.
+
 == Hit Entity <protocol10:hit-entity>
 
 #dir("Client -> Server")
@@ -1064,15 +1122,9 @@ Used by `Entity Update`, `Client Side Entity Update` and `Game State Final`.
   [4], [Tool], [Uint8],
   [5], [Block Color], [Color],
   [6], [Health], [Uint8],
-  [7], [Attributes], [Uint8 count (at most 64), then count x { Uint8 id, Float value }],
 )
 
 #strong[The fields follow the order above, not the bit order.]
-
-An `Attributes` part works as a delta: each pair replaces that attribute's
-value, and an attribute never sent has its default. `Create` starts them all at
-the default. A decoder skips an id it does not know (the size is fixed) and
-rejects a count over 64. See #xref("protocol10", anchor: "attributes")[Attributes].
 
 Create for a #strong[player]:
 
@@ -1103,45 +1155,6 @@ Player input: bit 0 primary, bit 1 secondary, bit 2 chat (typing), bit 3
 sprint, bit 4 jetpack thrust, bits 6..7 stance (0 stand, 1 crouch, 2 prone).
 Bit 5 is unused. `xmove` is strafe, `ymove` forward, both \-127..127\; the
 physics divides by 127 and clamps the length to 1.
-
-== Attributes <protocol10:attributes>
-
-Numbers that change what an entity does or what the HUD shows, by id. Nothing
-here names a class: whatever makes a body faster, higher or sturdier is one of
-these numbers, so a client that has never heard of a class predicts its own
-movement from them. Ids `0..127` are this registry, `128..255` are private to a
-server (a client that does not know one ignores it).
-
-A #strong[sim] attribute is sent to the entity's owner only, because only the
-owner predicts. An #strong[ability] attribute goes to everyone, and only to
-clients that named its capability.
-
-#table(
-  columns: (auto, auto, auto, auto, 1fr),
-  table.header([Id], [Name], [Kind], [Default], [Meaning]),
-  [0], [`walk-speed`], [sim], [1], [ground speed, times the usual],
-  [1], [`sprint-speed`], [sim], [0], [replaces the walk speed while sprinting\; 0 keeps the classic walk speed with its x1.3],
-  [2], [`jump-velocity`], [sim], [`player-jump-vel`], [upward speed of a jump, positive (`0.36` is the classic)],
-  [3], [`water-friction`], [sim], [6], [the divisor in water\; larger is slower],
-  [4], [`fall-min`], [sim], [none], [blocks fallen before it hurts\; absent = the classic quadratic on landing speed],
-  [5], [`fall-max`], [sim], [`fall-min`], [blocks fallen for the full damage],
-  [6], [`fall-damage`], [sim], [100], [damage at `fall-max` and beyond],
-  [7], [`fall-water`], [sim], [1], [times the damage when landing in water],
-  [8], [`swing-interval`], [sim], [0.2], [seconds between two spade swings],
-  [9], [`dig-delay`], [sim], [1], [seconds between two right button digs],
-  [10], [`dig-size`], [sim], [1], [cells dug on each axis, 1 or 3],
-  [11], [`max-health`], [sim], [100], [what the HUD calls full health\; the wire keeps 0..100],
-  [32], [`jetpack`], [ability `0x81`], [0], [1 = wears the jetpack from spawn],
-  [33], [`drill-charges`], [ability `0x82`], [0], [charges of the drill],
-  [34], [`sentry`], [ability `0x84`], [0], [sentries it can place],
-  [35], [`landmine`], [ability `0x85`], [0], [mines it can place],
-  [36], [`dynamite`], [ability `0x86`], [0], [charges of dynamite],
-  [37], [`mg`], [ability `0x87`], [0], [1 = may man a machine gun],
-)
-
-What the server alone needs (head shot multiplier, melee damage, block damage,
-perk thresholds) is not on the wire. The player's guns are always its
-`Weapon Params` and skins, never deduced from anything else.
 
 == Weapon Params <protocol10:weapon-params>
 
@@ -1283,13 +1296,10 @@ machine gun, outfits and the match summary. A client that skips one ignores its
 
 #note[
   #strong[Known gap in 1.3, closed by 1.4.] Nothing was negotiated, so a server
-  could not tell a Core client from a full one. In a mode with classes, a `join` without a class
-  is the Commando, and the server applies the Commando's speed, sprint, jump and
-  gun. The Core client does not know those numbers (it has the jump of
-  `World Parameters`), so its prediction of its own movement will not match the
-  server's and the server corrects it. The proposal to fix this, so that
-  nothing that changes the simulation depends on the idea of a class, is
-  tracked in #link("https://github.com/ngspades/protocol/issues/12")[issue 12].
+  could not tell a Core client from a full one: a `join` without a class was the
+  Commando, with the Commando's speed, sprint, jump and gun, which a Core client
+  does not know, so its prediction did not match. In 1.4 a client without the
+  `classes` capability is classless (see #xref("protocol10", anchor: "class")[Class]).
 ]
 
 = Minimum Client <protocol10:minimum-client>
@@ -1302,8 +1312,7 @@ machine gun, outfits and the match summary. A client that skips one ignores its
 + The map: header, fragments, final, decode, apply the kept terrain edits,
   acknowledge.
 + `Game State Final`, `Entity Update`, `Player Update`, `Player Remove`,
-  `Entity Remove` with the delta rule, the trajectory and its compact form, and
-  the `Attributes` part (your own walk, sprint, jump, water and fall figures).
+  `Entity Remove` with the delta rule, the trajectory and its compact form.
 + `join <team> <weapon>`, read `local-player`, then send
   `Client Side Entity Update` at 30 Hz.
 + `Hit Entity`, `Hit Terrain`, `Damage`, `Entity Die`.
