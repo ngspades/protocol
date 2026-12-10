@@ -13,7 +13,11 @@ UDP proves nobody's address, so a query is also a way to make a server send
 its answer to a forged victim. Our server therefore budgets answers per source
 address, and every answer is no larger than its query where it matters.
 #strong[Pad `HELLOINFO` to 1200 bytes]: the padded query gets 5 answers a
-second (burst 10) per address, the bare 9-byte word only 0.5 (burst 3).
+second (burst 10) per address, the bare 9-byte word only 0.5 (burst 3). Our
+server's answerer is #link("https://github.com/ngspades/server/blob/main/server/Source/Server/Ping.c")[`Ping.c`]
+in #link(u-server)[ngspades-server] (the per-address budgets are its
+`Flood.c`); a server built on #link(u-ngnet)[ngnet] gets `HELLOINFO` answered
+by the library's intercept instead.
 
 = Packets <protocolping:packets>
 

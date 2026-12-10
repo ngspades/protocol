@@ -73,8 +73,10 @@ the packet, the old wording was meant.
 == Protocol Flow <extensions:protocol-flow>
 
 The server #strong[must] send an `Ext Info` on connect (our server sends it
-right after `State Data`). The client stores the list and #strong[must] reply
-with an `Ext Info` naming the extensions it supports.
+right after `State Data`, from
+#link("https://github.com/ngspades/server/blob/main/server/Source/Server/Legacy/Ext075.c")[`Ext075.c`]
+in #link(u-server)[ngspades-server]). The client stores the list and
+#strong[must] reply with an `Ext Info` naming the extensions it supports.
 
 The reply is the intersection: never name an extension the server did not
 offer, and never one you do not implement. An extension's packets go only to

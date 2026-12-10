@@ -51,8 +51,14 @@ reconnect with connect data 3.
 == WebRTC (browsers) <protocol10:webrtc-browsers>
 
 A browser cannot send UDP. It reaches our servers over WebRTC DataChannels\;
-the packets are identical, only the carrier changes. Signalling goes through
-our master (#xref("protocolmaster")[Master Server]).
+the packets are identical, only the carrier changes. There are two ways in
+and no signalling server in either: a browser joins a *listed* server by
+WebRTC direct, building the server's answer from its list row
+(address, `webrtc_port`, fingerprint); a friend joins a hosted match by its
+room code through #link(u-atyha)[Atyha]'s public relays. Both are
+#link(u-ngnet)[ngnet]; the wire is #link(u-ngnet-manual + "08-wire.html")[the
+ngnet manual's browser-wire chapter] and #xref("protocolmaster")[Master
+Server] has the list side.
 
 - Two DataChannels, created #strong[before] the offer: `reliable` (defaults) is
   channel 0, `unreliable` (`{ordered: false, maxRetransmits: 0}`) is channel 1.
@@ -367,10 +373,14 @@ Colours are cut into 8x8x8 cells with one of six formats (constant, linear,
 planar, volumetric\; raw or interpolated, some in JPEG tiles).
 
 #warning[
-  #strong[Do not re-implement ngmap from this summary.] Port `GameMap_ngmap.cpp`
-  from the ngspades reference (about 1,900 lines) or ship the C++ codec behind a
-  C interface. It needs zlib and a JPEG decoder. Use `Map Quality = 0` and skip
-  it entirely if your client only needs to work.
+  #strong[Do not re-implement ngmap from this summary.] Port the reference
+  `GameMap_ngmap.cpp` (about 1,900 lines), or link the C++ codec our server
+  and client ship — #link("https://github.com/ngspades/server/tree/main/common/ngmap")[`common/ngmap`]
+  in #link(u-server)[ngspades-server] — behind its C interface. It needs zlib
+  and a JPEG decoder. The codec on its own (layout, why it beats VXL, what it
+  costs) is #link(u-server-manual + "21-ngmap.html")[`ngmap: the map codec`]
+  in the server manual. Use `Map Quality = 0` and skip it entirely if your
+  client only needs to work.
 ]
 
 == Map Data Acknowledge <protocol10:map-data-acknowledge>
@@ -1213,7 +1223,13 @@ Then ngmap, classes, perks, the match summary.
 
 - #xref("protocol075")[Protocol 0.75] — the coordinate system and the classic
   protocol both share.
-- #xref("protocolmaster")[Master Server] — the list, WebRTC signalling, tokens.
+- #xref("protocolmaster")[Master Server] — the list, WebRTC direct joins,
+  rooms by join code, tokens.
 - #xref("extensions")[Extensions] — the 0.75 extension registry.
-- `examples/c/` — the dependency-free C codec this document describes.
-- `examples/godot/` — the same in GDScript, with a WebRTC client.
+- #repo("examples/c/")[`examples/c/`] — the dependency-free C codec this
+  document describes.
+- #repo("examples/godot/")[`examples/godot/`] — the same in GDScript, with a
+  WebRTC client.
+- #link(u-server)[ngspades-server] (with #link(u-server-manual)[its manual])
+  and #link(u-client)[ngspades-client] — the reference implementations of
+  this protocol.
