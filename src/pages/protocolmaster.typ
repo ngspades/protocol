@@ -1,8 +1,14 @@
 #import "../template.typ": *
 
 This page documents the server lists a client reads and a server announces
-itself to: the classic 0.75 master over ENet, and our HTTP master, which also
-carries the WebRTC signalling for browsers and the connect tokens.
+itself to: the classic 0.75 master over ENet, and our HTTP master — a list
+only, which relays nothing and never sees a WebRTC offer. A browser joins a
+listed server by WebRTC direct from its list row, and a friend joins a hosted
+match by its room code over public relays (Atyha); neither goes through the
+master. The implementations are #link(u-master)[github.com/ngspades/master-server]
+(the master) and #link(u-ngnet)[github.com/ngspades/ngnet] (the announce and
+list client our servers and clients use; its manual is
+#link(u-ngnet-manual)[ngspades.github.io/ngnet]).
 
 = Connection <protocolmaster:connection>
 
@@ -30,8 +36,10 @@ https://master.shootanddestroy.obex.pw
 ```
 
 A server announces itself over IPv4 and IPv6 separately\; a client reads the
-list and joins either. The list is also the WebRTC signalling relay, so a
-browser can join a server whose UDP port is not reachable.
+list and joins either. The master is a list only — it never sees a WebRTC
+offer: a browser reads the server's row (`webrtc_port`, `dtls_fingerprint`,
+`ice_servers`) and builds the server's SDP answer itself, then connects
+directly to the server's ICE port (below).
 
 = Packets <protocolmaster:packets>
 
@@ -175,7 +183,6 @@ refuses a body more than 5 minutes off its clock, a body it has seen before
   [`info`], [Object], [the `HELLOINFO` answer],
   [`protocol`], [String], [`"1.0"` (default) or `"0.75"`],
   [`ice_servers`], [Array], [at most 8],
-  [`join_code`], [String], [optional, six unambiguous characters],
   [`unlisted`], [Boolean], [keep the row off the public list],
 )
 
@@ -190,78 +197,52 @@ Errors: `400` malformed or out of range, `401` signature/time/replay, `403`
 key not allowed, `404` not listed, `410` a stale answer, `429` too many
 servers from one address.
 
-== Our Master: `POST /v1/poll` and `POST /v1/answer` <protocolmaster:our-master-post-v1poll-and-post-v1answer>
+== Our Master: WebRTC Direct (no signalling) <protocolmaster:our-master-webrtc-direct>
 
-#dir("Server <-> Master")
+`Browser -> Server` (the list row is the only thing the master contributed)
 
-A server with `webrtc_port` long-polls `{"type": "poll"}`\; the master holds
-it up to 25 s and answers:
+There is no offer endpoint and no long poll: the earlier signalling design
+(a browser posts an offer to the master, the server long-polls for it and
+answers back through the master) is gone, and current masters refuse those
+calls. A browser joins a listed server with WebRTC enabled *directly*:
 
-```json
-{"offers": [{"id": "<offer id>", "sdp": "<SDP offer>", "ip": "<browser's address>"}]}
-```
++ Read the server's row: its address (the identifier's host), `webrtc_port`,
+  `dtls_fingerprint` and `ice_servers`.
++ Create the two DataChannels (`reliable`, `unreliable`) before the offer
+  (see #xref("protocol10")[Protocol 1.0, WebRTC]).
++ Set the offer's ICE credentials to one random string and build the
+  server's answer yourself from the row: `ice-lite`, the same credentials,
+  one host candidate at the row's address and `webrtc_port`, the row's
+  fingerprint, `setup:passive`. Wait for ICE gathering to complete; do not
+  trickle.
++ The server's ICE mux creates the peer at your first STUN request; its
+  offer check (full? banned? — the game's policy) runs with the address
+  that request came from, and a refusal simply goes unanswered, so the
+  client gives up with a timeout.
++ On both channels open, send `connect <n>` (the connect data) on
+  `reliable` before any game packet; the server ends with
+  `disconnect <reason>`.
 
-Within 10 s answer with
-`{"type": "answer", "time": ..., "offer": "<id>", "sdp": "<SDP answer>"}` or
-`{"type": "reject", "offer": "<id>", "reason": "server full"}`. Poll again at
-once, one poll at a time.
+The transport that does this — and the room joins below — is
+#link(u-ngnet)[ngnet]; its wire is documented in
+#link(u-ngnet-manual + "08-wire.html")[the ngnet manual].
 
-== Our Master: `POST /v1/servers/{id}/offer` <protocolmaster:our-master-post-v1serversidoffer>
+== Our Master: Rooms by Join Code <protocolmaster:our-master-join-codes>
 
-`Browser -> Master -> Server`
+`Client -> Server` (through public relays; the master is not involved)
 
-The browser's way in.
-
-```json
-{"sdp": "<SDP offer>"}
-```
-
-#table(
-  columns: (auto, auto, 1fr),
-  table.header([Status], [Body], [When]),
-  [200], [`{"sdp": "<answer>"}`], [the server answered],
-  [400], [`{"error": ...}`], [no `sdp`],
-  [404], [], [no such server],
-  [409], [], [the server takes no WebRTC],
-  [429], [`Retry-After: 60`], [more than 10 offers a minute from one address],
-  [503], [`{"error": "<reason>"}`], [the server rejected it, or 32 offers are waiting],
-  [504], [], [no answer within the offer timeout],
-)
-
-The flow:
-
-#sequence(("browser", "master", "game server"), (
-  (note: "open \"reliable\" (defaults) and \"unreliable\" ({ordered: false, maxRetransmits: 0})", at: (0, 1)),
-  (note: "createOffer(); wait until iceGatheringState == \"complete\"", at: (0, 1)),
-  (from: 0, to: 1, text: "POST /v1/servers/{id}/offer {\"sdp\": offer}"),
-  (from: 1, to: 2, text: "the offer, to the waiting long poll"),
-  (from: 2, to: 1, text: "POST /v1/answer {\"sdp\": answer}"),
-  (from: 1, to: 0, text: "200 {\"sdp\": answer}"),
-  (note: "setRemoteDescription(answer)", at: 0),
-  (note: "on both channels open: reliable.send(\"connect 135272729\"), text", at: (0, 2)),
-  (note: "then binary messages: one 1.0 packet each", at: (0, 2)),
-), caption: [WebRTC signalling through the master.])
-
-Do not trickle ICE: wait for `iceGatheringState == "complete"` before posting.
-Send `connect <n>` #strong[before] `Initiate Connection`, or the handshake
-times out. The server ends with the text `disconnect <reason>`.
-
-== Our Master: Join Codes <protocolmaster:our-master-join-codes>
-
-#dir("Client -> Master")
-
-A listen server announces a six-character code (`ABC-DEF`, with no `I`, `L`,
-`O`, `Q`, `0` or `1`). A friend types it in the address box\; the client joins
-over WebRTC and the host forwards no port.
-
-#table(
-  columns: (auto, 1fr),
-  table.header([Call], [Meaning]),
-  [`GET /v1/join/{code}`], [the row of the server holding the code\; `404` `{"error": "nobody is playing under this code now"}` when none does],
-  [`POST /v1/join/{code}/offer`], [the offer above, by code],
-)
-
-The code is given as pasted: `abc-def`, `ABC DEF` and `ABCDEF` are the same.
+A match started with "Friends join by code" gets a room code (eight
+symbols, shown `XXXX - XXXX`, optionally protected by a password). The
+*server* opens the room — the master never learns the code: it is never
+announced, there is no `/v1/join` endpoint, and the row stays off the
+public list unless the host also lists it. The two sides meet through
+#link(u-atyha)[Atyha] over free public Nostr relays (the code and the
+optional password authenticate both sides with CPace, so the relays learn
+nothing they could join with), exchange one complete SDP offer and answer
+through the room, and connect directly over WebRTC with no forwarded port.
+A browser and the desktop client join the same way, through #link(u-ngnet)[ngnet]'s
+room client; failures surface as transport codes (wrong password, no
+relay, no room under that code, refused by the host with its reason).
 
 == Our Master: `POST /v1/token` <protocolmaster:our-master-post-v1token>
 
@@ -287,8 +268,8 @@ Answer: `{"certificate": "<base64>", "signature": "<base64>"}`, sent as the
 
 `404` when no server is listed at that address, `429` over the limit. Never
 cache a token: one token is one connection. Not needed for a local address,
-for WebRTC (the offer went through the master), or while the server has no
-token key.
+for WebRTC (a direct or room join passes the server's own offer checks
+instead), or while the server has no token key.
 
 = Client Checklist <protocolmaster:client-checklist>
 
@@ -306,3 +287,8 @@ token key.
 
 - #xref("protocol075")[Protocol 0.75] and #xref("protocol10")[Protocol 1.0].
 - #xref("protocolping")[Ping] — `HELLO`, `HELLOLAN`, `HELLOINFO`, map previews.
+- #link(u-master)[github.com/ngspades/master-server] — this master's source;
+  #link(u-ngnet)[github.com/ngspades/ngnet] — the announce/list client and the
+  WebRTC transport (#link(u-ngnet-manual)[its manual]).
+- #link(u-server-manual)[The server manual] — announcing, tokens and join
+  codes from a server operator's side.

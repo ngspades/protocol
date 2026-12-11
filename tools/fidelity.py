@@ -82,9 +82,12 @@ DIAGRAMS = [("client                                            server", "The co
 # is not made for them (CONTRIBUTING: drop the check for a page in the pull
 # request that changes its wording, and say so).
 SKIP = {"protocol075": "audited against the clidoc, LSd and SpadesX: Short Player Data, State Data size, Existing Player size, Light sub ids, orientation rule, Set HP, Block Line, quirks, weapons and sources",
-        "index": "ZeroSpades and KyroSpades added to the implementers and the resources",
+        "index": "ZeroSpades and KyroSpades added to the implementers and the resources; the ngspades-server manual and the ngnet manual added to the resources, implementers linked to their sources",
         "extensions": "ZeroSpades' and KyroSpades' extensions added, Edit Mode and the proposals registered, "
-                      "Pie Menu, Damage Markers and Teamplay laid out, Flashlight cone and Daytime fields corrected"}
+                      "Pie Menu, Damage Markers and Teamplay laid out, Flashlight cone and Daytime fields corrected; our server's extension writer (Ext075.c) linked",
+        "protocolmaster": "the master is a list only now: the WebRTC signalling sections (long poll, POST offer/answer, GET /v1/join) replaced by WebRTC direct from the list row and rooms by join code over Atyha relays; the join_code announce field removed (never announced); implementations linked",
+        "protocol10": "WebRTC entry rewritten (direct from the list row, or a room by join code; no signalling through the master); the ngmap warning links the shipped codec in ngspades-server and its codec page; the examples linked as files of this repository",
+        "protocolping": "our server's answerer (Ping.c/Flood.c in ngspades-server) and ngnet's HELLOINFO intercept linked"}
 PAGES = {"index": "index.md", "protocol075": "protocol075.md", "protocol10": "protocol10.md",
          "extensions": "extensions.md", "protocolmaster": "protocolmaster.md", "protocolping": "protocolping.md"}
 GH = "https://github.com/ngspades/protocol/blob/main/"

@@ -21,6 +21,31 @@
 #let repo-url = "https://github.com/ngspades/protocol"
 #let site-title = "ngspades Protocol Documentation"
 
+// The organization and its other sites and repositories, in one place.
+#let u-org = "https://github.com/ngspades"
+#let u-site = "https://ngspades.obex.pw/"
+#let u-server-manual = "https://ngspades.github.io/server/"
+#let u-ngnet-manual = "https://ngspades.github.io/ngnet/"
+#let u-atyha = "https://ngspades.github.io/atyha/"
+#let u-server = "https://github.com/ngspades/server"
+#let u-client = "https://github.com/ngspades/shoot-and-destroy-c-client"
+#let u-ngnet = "https://github.com/ngspades/ngnet"
+#let u-master = "https://github.com/ngspades/master-server"
+#let u-atyha-repo = "https://github.com/ngspades/atyha"
+#let u-maps = "https://github.com/ngspades/maps"
+#let u-plugins = "https://github.com/ngspades/plugins"
+#let u-sadctl = "https://github.com/ngspades/sadctl"
+
+// A file of this repository, by its path from the root: #repo("examples/c")
+// shows the path as a link; #repo("examples/c")[the C examples] renames it.
+#let repo(path, ..rest) = {
+  let body = if rest.pos().len() > 0 { rest.pos().first() } else { none }
+  link(
+    repo-url + "/blob/main/" + path,
+    if body == none { raw(path) } else { body },
+  )
+}
+
 // ---- pages ----------------------------------------------------------------
 
 #let pages = (
@@ -33,7 +58,7 @@
   (id: "extensions", nav: "Extensions", chapter: "Extensions", title: "Extensions",
    desc: "The 0.75 protocol extensions: negotiation, the id registry and the extensions our server speaks."),
   (id: "protocolmaster", nav: "Master Server", chapter: "Master Server", title: "Master Server",
-   desc: "The classic master and our HTTP master: the list, announcing, WebRTC signalling, join codes and connect tokens."),
+   desc: "The classic master and our HTTP master: the list (ours is a list only), announcing, WebRTC direct joins, rooms by join code and connect tokens."),
   (id: "protocolping", nav: "Ping", chapter: "Ping", title: "Ping",
    desc: "The raw UDP protocol of a server: HELLO, HELLOLAN, HELLOINFO and map previews."),
 )
@@ -201,6 +226,10 @@
       el("a", href: up + "pdf/ngspades-protocol.pdf", "Download as PDF")
       el("a", href: repo-url, "Source on GitHub")
       el("a", href: repo-url + "/tree/main/examples", "C and Godot examples")
+      el("a", href: u-server-manual, "The server manual")
+      el("a", href: u-ngnet-manual, "The ngnet manual (transport)")
+      el("a", href: u-atyha, "Atyha (rooms by join code)")
+      el("a", href: u-site, "Nexgen Spades, the game")
     })
   })
 }

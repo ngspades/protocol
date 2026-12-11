@@ -35,7 +35,7 @@ organization is reviving it, and ngspades-server speaks
 #table(
   columns: (auto, auto, 1fr),
   table.header([Project], [0.75], [1.0]),
-  [#link("https://ngspades.obex.pw/")[ngspades-client and ngspades-server]], [Yes (and the new ZeroSpades extensions)], [Yes],
+  [#link("https://ngspades.obex.pw/")[ngspades-client and ngspades-server] (#link(u-client)[client source], #link(u-server)[server source])], [Yes (and the new ZeroSpades extensions)], [Yes],
   [#link("https://github.com/zerospades/zerospades")[ZeroSpades]], [Yes (and the extensions it wrote)], [No],
   [#link("https://github.com/Kyrope01/KyroSpades")[KyroSpades]], [Yes (and the extensions)], [No],
   [#link("https://github.com/xtreme8000/BetterSpades")[BetterSpades]], [Yes], [No],
@@ -62,3 +62,10 @@ organization is reviving it, and ngspades-server speaks
   #link("https://github.com/zerospades/zerospades")[ZeroSpades] authors\;
   #link("https://github.com/Kyrope01/KyroSpades")[KyroSpades] speaks it too (see
   #xref("extensions", anchor: "implementations")[who speaks what]).
+- #link(u-server-manual)[The ngspades-server manual] — running the reference
+  server (install, configure, administer), and #link(u-ngnet-manual)[the
+  ngnet manual] — the transport both ends share (ENet, WebRTC direct, rooms
+  by join code, the master client).
+- #link(u-maps)[github.com/ngspades/maps] — the maps the servers play, as
+  ngmap; #link(u-master)[github.com/ngspades/master-server] — our master
+  (the list on #xref("protocolmaster")[Master Server]).
