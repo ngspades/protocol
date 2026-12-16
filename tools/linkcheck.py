@@ -10,6 +10,7 @@ Root-relative links (404.html's) are resolved against the /protocol/ prefix the
 site is served under. External links are not requested.
 """
 import html.parser
+import os
 import sys
 import urllib.parse
 from pathlib import Path
@@ -79,6 +80,7 @@ def main():
             else:
                 target = (f.parent / path)
             target = Path(str(target).rstrip("/")) if path.endswith("/") or path == PREFIX else target
+            target = Path(os.path.normpath(target))  # parsed is keyed by normalised paths
             if target.is_dir():
                 target = target / "index.html"
             if not target.resolve().is_relative_to(site) or not target.exists():
